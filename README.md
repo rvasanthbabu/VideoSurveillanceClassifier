@@ -4,6 +4,33 @@ OpenAI-powered Python agent that accepts a video file, samples timestamped frame
 
 The implementation uses the OpenAI Responses API with image inputs and structured JSON output. The default model is configurable through `OPENAI_MODEL` and is set to `gpt-5.5`.
 
+## Pipeline
+
+```
+  Video file
+  (.mp4 / .mov / .avi …)
+        |
+        v
+  Frame Sampler
+  (samples 1 frame every N seconds)
+  [backend: ffmpeg+Pillow  or  opencv-python]
+        |
+        v
+  OpenAI Multimodal API
+  (gpt-5.5 — Responses API with structured JSON output)
+        |
+        v
+  JSON Report
+  overall_risk · offensive_content[] · suspicious_activities[]
+  timestamps · confidence · recommended_action
+        |
+       / \
+      /   \
+     v     v
+  CLI      Web UI
+  file     browser
+```
+
 ## What It Detects
 
 - **Offensive content**: sexual content, graphic violence, hate or extremist symbols, harassment or threats, self-harm indicators, illicit drugs, weapon display, profane or abusive text.
@@ -25,6 +52,29 @@ The agent reports only observable evidence from sampled frames. It does not iden
 ---
 
 ## Setup
+
+```
+  1. pip install -e .
+           |
+           v
+  2. Set OPENAI_API_KEY in .env
+           |
+           v
+  3. Install a video backend
+         |           |
+         v           v
+    ffmpeg         opencv-python
+    (WinGet)       (PyPI / wheelhouse)
+         |           |
+         +-----------+
+               |
+               v
+  4. Start the app
+     python -m video_surveillance_classifier.web
+               |
+               v
+     http://127.0.0.1:8000
+```
 
 ### 1 — Clone and install
 
