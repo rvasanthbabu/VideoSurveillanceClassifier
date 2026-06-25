@@ -2,76 +2,142 @@
 
 OpenAI-powered Python agent that accepts a video file, samples timestamped frames, and asks an OpenAI multimodal model to detect offensive content and suspicious activity. It produces a structured JSON report with risk level, evidence timestamps, confidence, and recommended action.
 
-The implementation uses the OpenAI Responses API with image inputs and structured JSON output. The default model is configurable through `OPENAI_MODEL` and is set to `gpt-5.5` to match the current OpenAI docs snapshot used while building this project.
+The implementation uses the OpenAI Responses API with image inputs and structured JSON output. The default model is configurable through `OPENAI_MODEL` and is set to `gpt-5.5`.
 
 ## What It Detects
 
-- Offensive content: sexual content, graphic violence, hate or extremist symbols, harassment or threats, self-harm indicators, illicit drugs, weapon display, profane or abusive text.
-- Suspicious activity: trespassing, loitering, tailgating, fighting or assault, theft, vandalism, abandoned objects, weapon possession, forced entry, crowd disturbance, camera tampering, smoke or fire, falls or medical emergencies, unsafe vehicle activity.
+- **Offensive content**: sexual content, graphic violence, hate or extremist symbols, harassment or threats, self-harm indicators, illicit drugs, weapon display, profane or abusive text.
+- **Suspicious activity**: trespassing, loitering, tailgating, fighting or assault, theft, vandalism, abandoned objects, weapon possession, forced entry, crowd disturbance, camera tampering, smoke or fire, falls or medical emergencies, unsafe vehicle activity.
 
 The agent reports only observable evidence from sampled frames. It does not identify people, infer protected traits, or make definitive criminal accusations.
 
+---
+
+## Requirements
+
+| Requirement | Version |
+|---|---|
+| Python | ≥ 3.10 |
+| openai SDK | 2.31.x |
+| python-dotenv | ≥ 1.0.1 |
+| Video backend | cv2 **or** ffmpeg + Pillow (see below) |
+
+---
+
 ## Setup
+
+### 1 — Clone and install
 
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 pip install -e .
+```
+
+This installs the core runtime (`openai`, `python-dotenv`) and registers the `video-safety-agent` and `video-safety-web` console scripts.
+
+### 2 — Configure the API key
+
+```powershell
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and set `OPENAI_API_KEY`.
+Open `.env` and set your key:
 
-### Installing opencv-python (video analysis backend)
+```text
+OPENAI_API_KEY=sk-...
+```
 
-`opencv-python` ships as a compiled binary wheel and is declared as an **optional** dependency under the `[video]` extra. `pip install -e .` succeeds without it; the CLI and web server require it only when actually analysing a video.
+### 3 — Install a video backend
 
-Install it whenever your network allows:
+The app automatically uses whichever backend is available, preferring cv2.
+
+#### Option A — ffmpeg (recommended when PyPI is network-restricted)
+
+Install via WinGet (downloads from GitHub, no PyPI required):
+
+```powershell
+winget install -e --id Gyan.FFmpeg --accept-source-agreements --accept-package-agreements
+```
+
+Then install Pillow (pure-Python, installable from GitHub when PyPI is blocked):
+
+```powershell
+pip install "git+https://github.com/python-pillow/Pillow.git@11.2.1"
+```
+
+No restart of the terminal is required — the app discovers the WinGet ffmpeg installation automatically.
+
+#### Option B — opencv-python (when PyPI / files.pythonhosted.org is accessible)
 
 ```powershell
 pip install -e .[video]
 ```
 
-#### Network-restricted environments (files.pythonhosted.org blocked)
-
-If `files.pythonhosted.org` returns HTTP 403, all three options below work around it.
-
-**Option 1 – local wheelhouse** (recommended for air-gapped machines):
-
-Download the wheel on an approved machine, copy it to `wheelhouse/`, then install:
+If your network blocks `files.pythonhosted.org` (HTTP 403), download the wheel on an approved machine and install from a local wheelhouse:
 
 ```powershell
-# On the internet-connected machine:
+# On an internet-connected machine:
 pip download "opencv-python>=4.9.0.80" -d wheelhouse --no-deps
 
 # On the restricted machine:
 pip install --no-index --find-links wheelhouse "opencv-python>=4.9.0.80"
 ```
 
-**Option 2 – corporate PyPI mirror** (if your org runs Nexus/Artifactory):
+Or point pip at a corporate PyPI mirror by copying [pip.ini.example](pip.ini.example) to `%APPDATA%\pip\pip.ini` and replacing the placeholder host.
+
+---
+
+## Running the Tests
 
 ```powershell
-pip install --index-url https://your-corporate-pypi-mirror.example.com/simple -e .[video]
+pip install pytest
+pytest
 ```
 
-Copy [pip.ini.example](pip.ini.example) to `%APPDATA%\pip\pip.ini` and replace the placeholder host to make the mirror permanent.
-
-**Option 3 – python-dotenv from GitHub** (pure-Python dep, no binary needed):
+If `pytest` itself cannot be downloaded, use the offline runner:
 
 ```powershell
-pip install "git+https://github.com/theskumar/python-dotenv.git@v1.0.1"
+python -c "
+import importlib.util, pathlib
+files = sorted(pathlib.Path('tests').glob('test_*.py'))
+total = passed = 0
+for f in files:
+    spec = importlib.util.spec_from_file_location(f.stem, f)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    for n in dir(m):
+        if n.startswith('test_') and callable(getattr(m, n)):
+            total += 1
+            getattr(m, n)()
+            passed += 1
+print(f'Tests: {passed}/{total} passed')
+"
 ```
 
-The project pins the OpenAI Python SDK to the `2.31.x` line because it supports the Responses API used here.
+Expected output: `Tests: 6/6 passed`
 
-## Usage
+---
+
+## Running the Web App
+
+```powershell
+python -m video_surveillance_classifier.web --host 127.0.0.1 --port 8000
+```
+
+Then open <http://127.0.0.1:8000> in your browser.
+
+The web app uploads videos into `uploads/`, runs the sampler and OpenAI analysis agent, renders the report in the browser, and provides a JSON download link. Use the **Dry run** checkbox to validate upload and frame sampling without making an OpenAI API call.
+
+---
+
+## CLI Usage
 
 ```powershell
 video-safety-agent "C:\path\to\camera_clip.mp4" --output reports\clip-report.json
 ```
 
-Useful options:
+Common options:
 
 ```powershell
 video-safety-agent "C:\path\to\camera_clip.mp4" `
@@ -83,31 +149,15 @@ video-safety-agent "C:\path\to\camera_clip.mp4" `
   --output reports\clip-report.json
 ```
 
-Run without calling OpenAI to verify video loading and sampling:
+Validate video loading and sampling without calling OpenAI:
 
 ```powershell
 video-safety-agent "C:\path\to\camera_clip.mp4" --dry-run --save-frames sampled_frames
 ```
 
-## Web Upload Interface
-
-Start the Python web app:
-
-```powershell
-video-safety-web --host 127.0.0.1 --port 8000
-```
-
-Then open:
-
-```text
-http://127.0.0.1:8000
-```
-
-The web app uploads videos into `uploads/`, runs the same sampler and OpenAI analysis agent as the CLI, renders the report in the browser, and provides a JSON download link. Use the `Dry run` checkbox to validate upload and sampling without making an OpenAI API call.
+---
 
 ## Output Shape
-
-The CLI writes JSON like:
 
 ```json
 {
@@ -132,8 +182,11 @@ The CLI writes JSON like:
 }
 ```
 
+---
+
 ## Notes
 
 - This is a review assistant, not an enforcement system. Use human review for high-impact decisions.
 - The video is represented by sampled frames, so events between sampled timestamps can be missed. Lower `--seconds-per-frame` or increase `--max-frames` for denser coverage.
 - `--image-detail low` is fast and cost-aware. Use `high`, `original`, or `auto` when small objects, text, or fine visual details matter.
+- The OpenAI SDK is pinned to `2.31.x` because it supports the Responses API used by this project.
