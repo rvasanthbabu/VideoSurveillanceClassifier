@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "video-surveillance-classifier"
+version = "0.1.0"
+description = "OpenAI multimodal video safety agent for offensive-content and suspicious-activity detection."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "openai>=2.31.0,<2.32.0",
+    "python-dotenv>=1.0.1",
+]
+
+[project.optional-dependencies]
+# opencv-python ships compiled binaries; install separately when your network
+# allows downloading from files.pythonhosted.org, or use a local wheelhouse:
+#   pip install --no-index --find-links wheelhouse -e .[video]
+video = [
+    "opencv-python>=4.9.0.80",
+]
+dev = [
+    "pytest>=7.0",
+]
+
+[project.scripts]
+video-safety-agent = "video_surveillance_classifier.cli:main"
+video-safety-web = "video_surveillance_classifier.web:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

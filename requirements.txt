@@ -1,0 +1,9 @@
+# Core runtime dependencies (all downloadable from pypi.org/PyPI mirrors)
+openai>=2.31.0,<2.32.0
+python-dotenv>=1.0.1
+
+# Video processing - requires compiled binary; install separately:
+#   pip install opencv-python>=4.9.0.80
+# or from a local wheelhouse:
+#   pip install --no-index --find-links wheelhouse opencv-python>=4.9.0.80
+opencv-python>=4.9.0.80
