@@ -1,5 +1,0 @@
-[global]
-# Replace this with your organization's approved PyPI mirror if direct
-# downloads from files.pythonhosted.org are blocked by policy.
-index-url = https://your-corporate-pypi-mirror.example.com/simple
-trusted-host = your-corporate-pypi-mirror.example.com
